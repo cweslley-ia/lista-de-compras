@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lista de Compras</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#c45d3e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Compras">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 <style>
 :root {
   --bg: #f5f3ef;
@@ -1218,6 +1224,11 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
   } catch(e) {}
   renderHome();
 })();
+
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(function(e) {});
+}
 </script>
 </body>
 </html>
