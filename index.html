@@ -149,6 +149,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
 .tab-panel.active { display: block; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.15); font-size: 0.85rem; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .toast.show { opacity: 1; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .sync-badge { display: inline-block; font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
 .sync-badge.online { background: var(--green-light); color: var(--green); }
 .sync-badge.offline { background: var(--accent-light); color: var(--accent); }
@@ -1138,59 +1139,112 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
   });
 
   // --- Init: load lists from Firebase and merge with local ---
+  var initialLoadDone = false;
+
+  function showLoading(show) {
+    var area = document.getElementById("savedListsArea");
+    if (show && !initialLoadDone) {
+      area.innerHTML = '<div class="empty-state"><div class="icon" style="animation:spin 1s linear infinite">\u26f3</div><p>Carregando listas...</p></div>';
+    }
+  }
+
   function initApp() {
-    // Listen for all lists in Firebase
+    showLoading(true);
+
+    // First, do a one-time fetch to get the latest data immediately
+    fbDb.ref("lists").once("value").then(function(snap) {
+      syncFromSnapshot(snap);
+      initialLoadDone = true;
+      renderHome();
+    }).catch(function() {
+      // Offline or error — show local data
+      initialLoadDone = true;
+      renderHome();
+    });
+
+    // Then keep listening for real-time updates
     fbDb.ref("lists").on("value", function(snap) {
-      var data = snap.val();
-      if (!data) return;
-      var remoteLists = [];
-      var keys = Object.keys(data);
-      for (var i = 0; i < keys.length; i++) {
-        var rd = data[keys[i]];
-        var listItems = [];
-        if (rd.items) {
-          var itemKeys = Object.keys(rd.items);
+      syncFromSnapshot(snap);
+      if (document.getElementById("viewHome").classList.contains("active")) {
+        renderHome();
+      }
+      // If a list is open, update its items in real-time
+      if (currentListId) {
+        var data = snap.val();
+        if (data && data[currentListId] && data[currentListId].items) {
+          var remoteItems = [];
+          var itemKeys = Object.keys(data[currentListId].items);
           for (var j = 0; j < itemKeys.length; j++) {
-            var it = rd.items[itemKeys[j]];
+            var it = data[currentListId].items[itemKeys[j]];
             it.id = itemKeys[j];
-            listItems.push(it);
+            remoteItems.push(it);
           }
-        }
-        remoteLists.push({
-          id: keys[i],
-          name: rd.name || "Lista",
-          date: rd.date || new Date().toISOString(),
-          itemCount: rd.itemCount || listItems.length
-        });
-        // Cache items locally
-        saveListItems(keys[i], listItems);
-      }
-      // Merge into local saved lists
-      var local = loadSavedLists();
-      var localMap = {};
-      for (var i = 0; i < local.length; i++) localMap[local[i].id] = i;
-      var changed = false;
-      for (var j = 0; j < remoteLists.length; j++) {
-        var rl = remoteLists[j];
-        if (localMap[rl.id] !== undefined) {
-          local[localMap[rl.id]].name = rl.name;
-          local[localMap[rl.id]].date = rl.date;
-          local[localMap[rl.id]].itemCount = rl.itemCount;
-          changed = true;
-        } else {
-          local.push(rl);
-          changed = true;
-        }
-      }
-      if (changed) {
-        saveSavedLists(local);
-        if (document.getElementById("viewHome").classList.contains("active")) {
-          renderHome();
+          items = remoteItems;
+          saveListItems(currentListId, items);
+          renderList();
         }
       }
     });
+  }
 
-    renderHome();
+  function syncFromSnapshot(snap) {
+    var data = snap.val();
+    if (!data) {
+      // Firebase is empty — clear local lists to stay in sync
+      saveSavedLists([]);
+      return;
+    }
+    var remoteLists = [];
+    var remoteIds = {};
+    var keys = Object.keys(data);
+    for (var i = 0; i < keys.length; i++) {
+      var rd = data[keys[i]];
+      var listItems = [];
+      if (rd.items) {
+        var itemKeys = Object.keys(rd.items);
+        for (var j = 0; j < itemKeys.length; j++) {
+          var it = rd.items[itemKeys[j]];
+          it.id = itemKeys[j];
+          listItems.push(it);
+        }
+      }
+      remoteLists.push({
+        id: keys[i],
+        name: rd.name || "Lista",
+        date: rd.date || new Date().toISOString(),
+        itemCount: rd.itemCount || listItems.length
+      });
+      remoteIds[keys[i]] = true;
+      // Cache items locally
+      saveListItems(keys[i], listItems);
+    }
+    // Replace local list with Firebase data (Firebase is source of truth)
+    var local = loadSavedLists();
+    var localMap = {};
+    for (var i = 0; i < local.length; i++) localMap[local[i].id] = i;
+
+    // Update existing and add new
+    for (var j = 0; j < remoteLists.length; j++) {
+      var rl = remoteLists[j];
+      if (localMap[rl.id] !== undefined) {
+        local[localMap[rl.id]].name = rl.name;
+        local[localMap[rl.id]].date = rl.date;
+        local[localMap[rl.id]].itemCount = rl.itemCount;
+      } else {
+        local.push(rl);
+      }
+    }
+    // Remove local lists that no longer exist in Firebase
+    var filtered = [];
+    for (var k = 0; k < local.length; k++) {
+      if (remoteIds[local[k].id]) {
+        filtered.push(local[k]);
+      } else {
+        // Clean up cached items
+        try { localStorage.removeItem("gc_list_" + local[k].id); } catch(e) {}
+      }
+    }
+    saveSavedLists(filtered);
   }
 
   // Migrate old items

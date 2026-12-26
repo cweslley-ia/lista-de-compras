@@ -1,4 +1,4 @@
-var CACHE_NAME = 'lista-compras-v1';
+var CACHE_NAME = 'lista-compras-v2';
 var ASSETS = [
   '/',
   '/index.html',
@@ -29,8 +29,22 @@ self.addEventListener('activate', function(e) {
 });
 
 self.addEventListener('fetch', function(e) {
+  // Skip Firebase and external API requests — let them go straight to network
+  if (e.request.url.indexOf('firebaseio.com') !== -1 ||
+      e.request.url.indexOf('googleapis.com') !== -1 ||
+      e.request.url.indexOf('gstatic.com') !== -1) {
+    return;
+  }
+  // Network-first: always try to get the latest, fall back to cache if offline
   e.respondWith(
-    fetch(e.request).catch(function() {
+    fetch(e.request).then(function(response) {
+      // Update the cache with the fresh response
+      var clone = response.clone();
+      caches.open(CACHE_NAME).then(function(cache) {
+        cache.put(e.request, clone);
+      });
+      return response;
+    }).catch(function() {
       return caches.match(e.request);
     })
   );
