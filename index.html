@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista de Compras</title>
+<style>
+:root {
+  --bg: #f5f3ef;
+  --surface: #ffffff;
+  --surface-alt: #eae7e1;
+  --text: #2c2825;
+  --text-muted: #7a7572;
+  --accent: #c45d3e;
+  --accent-hover: #a84d33;
+  --accent-light: #fdf0ec;
+  --green: #3a8a5c;
+  --green-light: #e8f5ed;
+  --border: #ddd8d2;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a1816;
+    --surface: #252220;
+    --surface-alt: #302c29;
+    --text: #e8e4df;
+    --text-muted: #9a9590;
+    --accent: #e07a5f;
+    --accent-hover: #c96b52;
+    --accent-light: #3a2a24;
+    --green: #5cb87e;
+    --green-light: #1e3028;
+    --border: #3d3935;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1816;
+  --surface: #252220;
+  --surface-alt: #302c29;
+  --text: #e8e4df;
+  --text-muted: #9a9590;
+  --accent: #e07a5f;
+  --accent-hover: #c96b52;
+  --accent-light: #3a2a24;
+  --green: #5cb87e;
+  --green-light: #1e3028;
+  --border: #3d3935;
+  color-scheme: dark;
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+.app {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 16px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+header { text-align: center; padding: 20px 0 16px; }
+header h1 { font-size: 1.8rem; font-weight: 700; }
+header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
+.tabs { display: flex; gap: 4px; background: var(--surface-alt); padding: 4px; border-radius: var(--radius); margin-bottom: 16px; }
+.tab-btn { flex: 1; padding: 8px 12px; border: none; background: transparent; font-family: inherit; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); border-radius: 7px; cursor: pointer; transition: all 0.2s; }
+.tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.add-section { background: var(--surface); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+.add-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.add-row input, .add-row select { font-family: inherit; font-size: 0.9rem; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); outline: none; }
+.add-row input:focus, .add-row select:focus { border-color: var(--accent); }
+.input-qty { width: 70px; }
+.input-unit { width: 100px; }
+.add-row-bottom { display: flex; gap: 8px; align-items: center; }
+.input-category { flex: 1; min-width: 0; }
+.input-brand { flex: 1; min-width: 0; }
+.btn-add { padding: 10px 20px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background 0.2s; white-space: nowrap; }
+.btn-add:hover { background: var(--accent-hover); }
+.suggestions-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.suggestions-bar .label { font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; margin-right: 4px; }
+.sug-chip { padding: 5px 12px; background: var(--accent-light); color: var(--accent); border: 1px solid transparent; border-radius: 20px; font-family: inherit; font-size: 0.8rem; font-weight: 500; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+.sug-chip:hover { border-color: var(--accent); }
+.category-group { margin-bottom: 14px; }
+.category-header { display: flex; align-items: center; gap: 8px; padding: 6px 0; margin-bottom: 4px; }
+.category-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+.category-title { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.category-count { font-size: 0.7rem; color: var(--text-muted); margin-left: auto; }
+.item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border-radius: 8px; margin-bottom: 4px; border: 1px solid var(--border); transition: opacity 0.3s; }
+.item.checked { opacity: 0.5; }
+.item.checked .item-name { text-decoration: line-through; }
+.item-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s; background: transparent; color: transparent; font-size: 0.7rem; }
+.item.checked .item-check { background: var(--green); border-color: var(--green); color: #fff; }
+.item-info { flex: 1; min-width: 0; }
+.item-name { font-size: 0.95rem; font-weight: 500; }
+.item-detail { font-size: 0.78rem; color: var(--text-muted); }
+.item-qty { font-size: 0.85rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.item-delete { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.1rem; padding: 4px; opacity: 0.4; transition: opacity 0.2s; }
+.item-delete:hover { opacity: 1; color: var(--accent); }
+.summary-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--surface); border-radius: var(--radius); margin-bottom: 16px; border: 1px solid var(--border); font-size: 0.85rem; }
+.summary-bar strong { color: var(--accent); }
+.btn-clear { background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 5px 14px; border-radius: 6px; font-family: inherit; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+.btn-clear:hover { border-color: var(--accent); color: var(--accent); }
+.export-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+.btn-export { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; background: var(--green); color: #fff; border: none; border-radius: 8px; font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+.btn-export:hover { opacity: 0.85; }
+.btn-export:disabled { opacity: 0.4; cursor: default; }
+.btn-whatsapp { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; background: #25D366; color: #fff; border: none; border-radius: 8px; font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: opacity 0.2s; text-decoration: none; }
+.btn-whatsapp:hover { opacity: 0.85; }
+.btn-save { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+.btn-save:hover { opacity: 0.85; }
+.freq-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border-radius: 8px; margin-bottom: 4px; border: 1px solid var(--border); }
+.freq-bar-wrap { flex: 1; height: 6px; background: var(--surface-alt); border-radius: 3px; overflow: hidden; }
+.freq-bar { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s; }
+.freq-name { font-size: 0.9rem; font-weight: 500; min-width: 100px; }
+.freq-count { font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
+.btn-re-add { background: var(--accent-light); color: var(--accent); border: none; padding: 5px 12px; border-radius: 6px; font-family: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.btn-re-add:hover { background: var(--accent); color: #fff; }
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+.empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.9rem; }
+.autocomplete-wrap { position: relative; flex: 2; min-width: 0; }
+.autocomplete-wrap input { width: 100%; }
+.ac-list { position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-top: 4px; max-height: 180px; overflow-y: auto; z-index: 10; display: none; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+.ac-list.show { display: block; }
+.ac-option { padding: 8px 12px; cursor: pointer; font-size: 0.85rem; display: flex; justify-content: space-between; }
+.ac-option:hover { background: var(--surface-alt); }
+.ac-option .ac-brand { color: var(--text-muted); font-size: 0.75rem; }
+.tab-panel { display: none; flex: 1; }
+.tab-panel.active { display: block; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.15); font-size: 0.85rem; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.sync-badge { display: inline-block; font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+.sync-badge.online { background: var(--green-light); color: var(--green); }
+.sync-badge.offline { background: var(--accent-light); color: var(--accent); }
+.added-by { font-size: 0.72rem; color: var(--text-muted); font-style: italic; }
+.view { display: none; }
+.view.active { display: block; }
+.home-header { text-align: center; padding: 20px 0 16px; }
+.home-header h1 { font-size: 1.8rem; font-weight: 700; }
+.home-header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
+.btn-new-list { width: 100%; padding: 14px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; margin-bottom: 20px; transition: background 0.2s; }
+.btn-new-list:hover { background: var(--accent-hover); }
+.saved-lists-title { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 10px; }
+.saved-list-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border-radius: var(--radius); margin-bottom: 8px; border: 1px solid var(--border); cursor: pointer; transition: border-color 0.2s; }
+.saved-list-card:hover { border-color: var(--accent); }
+.saved-list-icon { font-size: 1.5rem; }
+.saved-list-info { flex: 1; min-width: 0; }
+.saved-list-name { font-size: 0.95rem; font-weight: 600; }
+.saved-list-meta { font-size: 0.78rem; color: var(--text-muted); }
+.saved-list-actions { display: flex; gap: 6px; }
+.btn-delete-list { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1.1rem; padding: 4px 8px; opacity: 0.4; transition: opacity 0.2s; }
+.btn-delete-list:hover { opacity: 1; color: var(--accent); }
+.btn-back { background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 8px 16px; border-radius: 8px; font-family: inherit; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; margin-right: auto; }
+.btn-back:hover { border-color: var(--accent); color: var(--accent); }
+.editor-top-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.editor-list-name { flex: 1; font-size: 1.1rem; font-weight: 600; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-family: inherit; outline: none; }
+.editor-list-name:focus { border-color: var(--accent); }
+@media (max-width: 480px) {
+  .add-row { flex-wrap: wrap; }
+  .autocomplete-wrap { flex-basis: 100%; }
+  .input-qty { flex: 1; }
+  .input-unit { flex: 1; }
+  .add-row-bottom { flex-wrap: wrap; }
+  .input-category, .input-brand { min-width: calc(50% - 4px); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="view active" id="viewHome">
+    <div class="home-header">
+      <h1>Lista de Compras</h1>
+      <p>Suas listas salvas</p>
+    </div>
+    <button class="btn-new-list" id="btnNewList">+ Nova Lista</button>
+    <div id="savedListsArea"></div>
+  </div>
+  <div class="view" id="viewEditor">
+  <div class="editor-top-bar">
+    <button class="btn-back" id="btnBack">Voltar</button>
+    <input type="text" class="editor-list-name" id="inputListName" placeholder="Nome da lista" value="Lista de Compras">
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="lista">Lista Atual</button>
+    <button class="tab-btn" data-tab="frequentes">Frequentes</button>
+    <button class="tab-btn" data-tab="essenciais">Essenciais</button>
+  </div>
+  <div class="tab-panel active" id="panel-lista">
+    <div class="add-section">
+      <div class="add-row">
+        <div class="autocomplete-wrap">
+          <input type="text" id="inputName" placeholder="Nome do item" autocomplete="off">
+          <div class="ac-list" id="acList"></div>
+        </div>
+        <input type="number" id="inputQty" class="input-qty" placeholder="Qtd" min="0.01" step="0.01" value="1">
+        <select id="inputUnit" class="input-unit">
+          <option value="un">un</option>
+          <option value="kg">kg</option>
+          <option value="g">g</option>
+          <option value="L">L</option>
+          <option value="ml">ml</option>
+          <option value="cx">cx</option>
+          <option value="pct">pct</option>
+          <option value="dz">dz</option>
+          <option value="lata">lata</option>
+          <option value="garrafa">garrafa</option>
+        </select>
+      </div>
+      <div class="add-row add-row-bottom">
+        <select id="inputCat" class="input-category">
+          <option value="">Categoria</option>
+          <option value="Hortifruti">Hortifruti</option>
+          <option value="Carnes">Carnes</option>
+          <option value="Laticínios">Laticínios</option>
+          <option value="Padaria">Padaria</option>
+          <option value="Mercearia">Mercearia</option>
+          <option value="Bebidas">Bebidas</option>
+          <option value="Limpeza">Limpeza</option>
+          <option value="Higiene">Higiene</option>
+          <option value="Congelados">Congelados</option>
+          <option value="Outros">Outros</option>
+        </select>
+        <input type="text" id="inputBrand" class="input-brand" placeholder="Marca (opcional)">
+        <button class="btn-add" id="btnAdd">Adicionar</button>
+      </div>
+    </div>
+    <div id="suggestionsBar" class="suggestions-bar" style="display:none;"></div>
+    <div id="summaryBar" class="summary-bar" style="display:none;"></div>
+    <div class="export-bar" style="margin-bottom:8px;">
+      <button class="btn-save" id="btnSave">Salvar e Compartilhar</button>
+    </div>
+    <div id="exportBar" class="export-bar" style="display:none;">
+      <button class="btn-export" id="btnExport">Exportar Lista</button>
+      <a class="btn-whatsapp" id="btnWhatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    </div>
+    <div id="listArea"></div>
+  </div>
+  <div class="tab-panel" id="panel-frequentes">
+    <div id="freqArea"></div>
+  </div>
+  <div class="tab-panel" id="panel-essenciais">
+    <div id="essArea"></div>
+  </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function() {
+  "use strict";
+
+  var CATEGORIES = {
+    "Hortifruti": "\ud83e\udd6c",
+    "Carnes": "\ud83e\udd69",
+    "Latic\u00ednios": "\ud83e\udd5b",
+    "Padaria": "\ud83c\udf5e",
+    "Mercearia": "\ud83d\uded2",
+    "Bebidas": "\ud83e\udd64",
+    "Limpeza": "\ud83e\uddf9",
+    "Higiene": "\ud83e\uddf4",
+    "Congelados": "\ud83e\uddca",
+    "Outros": "\ud83d\udce6"
+  };
+
+  var ESSENTIALS = [
+    { name: "Arroz", qty: 5, unit: "kg", cat: "Mercearia", brand: "Tio Jo\u00e3o / Camil" },
+    { name: "Feij\u00e3o", qty: 1, unit: "kg", cat: "Mercearia", brand: "Camil / Kicaldo" },
+    { name: "Macarr\u00e3o", qty: 2, unit: "pct", cat: "Mercearia", brand: "Barilla / Adria" },
+    { name: "\u00d3leo de soja", qty: 1, unit: "un", cat: "Mercearia", brand: "Liza / Soya" },
+    { name: "A\u00e7\u00facar", qty: 1, unit: "kg", cat: "Mercearia", brand: "Uni\u00e3o / Caravelas" },
+    { name: "Sal", qty: 1, unit: "kg", cat: "Mercearia", brand: "Cisne / Lebre" },
+    { name: "Caf\u00e9", qty: 1, unit: "pct", cat: "Mercearia", brand: "Melitta / Pil\u00e3o / 3 Cora\u00e7\u00f5es" },
+    { name: "Leite", qty: 2, unit: "cx", cat: "Latic\u00ednios", brand: "Piracanjuba / Italac" },
+    { name: "Ovos", qty: 1, unit: "dz", cat: "Latic\u00ednios", brand: "" },
+    { name: "Manteiga", qty: 1, unit: "un", cat: "Latic\u00ednios", brand: "Presidente / Avia\u00e7\u00e3o" },
+    { name: "Queijo mussarela", qty: 300, unit: "g", cat: "Latic\u00ednios", brand: "" },
+    { name: "Presunto", qty: 200, unit: "g", cat: "Latic\u00ednios", brand: "Sadia / Seara" },
+    { name: "P\u00e3o franc\u00eas", qty: 10, unit: "un", cat: "Padaria", brand: "" },
+    { name: "Frango (peito)", qty: 1, unit: "kg", cat: "Carnes", brand: "Sadia / Seara" },
+    { name: "Carne mo\u00edda", qty: 500, unit: "g", cat: "Carnes", brand: "" },
+    { name: "Tomate", qty: 1, unit: "kg", cat: "Hortifruti", brand: "" },
+    { name: "Cebola", qty: 1, unit: "kg", cat: "Hortifruti", brand: "" },
+    { name: "Alho", qty: 1, unit: "un", cat: "Hortifruti", brand: "" },
+    { name: "Batata", qty: 2, unit: "kg", cat: "Hortifruti", brand: "" },
+    { name: "Banana", qty: 1, unit: "dz", cat: "Hortifruti", brand: "" },
+    { name: "Molho de tomate", qty: 2, unit: "un", cat: "Mercearia", brand: "Heinz / Pomarola" },
+    { name: "Azeite", qty: 1, unit: "un", cat: "Mercearia", brand: "Gallo / Andorinha" },
+    { name: "Papel higi\u00eanico", qty: 1, unit: "pct", cat: "Higiene", brand: "Neve / Personal" },
+    { name: "Sabonete", qty: 3, unit: "un", cat: "Higiene", brand: "Dove / Lux" },
+    { name: "Pasta de dente", qty: 1, unit: "un", cat: "Higiene", brand: "Colgate / Oral-B" },
+    { name: "Detergente", qty: 2, unit: "un", cat: "Limpeza", brand: "Yp\u00ea / Limpol" },
+    { name: "Desinfetante", qty: 1, unit: "un", cat: "Limpeza", brand: "Pinho Sol / Veja" },
+    { name: "Sab\u00e3o em p\u00f3", qty: 1, unit: "un", cat: "Limpeza", brand: "Omo / Brilhante" },
+    { name: "\u00c1gua sanit\u00e1ria", qty: 1, unit: "L", cat: "Limpeza", brand: "Qboa / Candida" },
+    { name: "Esponja", qty: 1, unit: "pct", cat: "Limpeza", brand: "Scotch-Brite" }
+  ];
+
+  var KNOWN = {};
+  for (var i = 0; i < ESSENTIALS.length; i++) {
+    var e = ESSENTIALS[i];
+    KNOWN[e.name.toLowerCase()] = { cat: e.cat, brand: e.brand, unit: e.unit, qty: e.qty };
+  }
+
+  function esc(s) {
+    var d = document.createElement("span");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function() { t.classList.remove("show"); }, 2500);
+  }
+
+  var items = [];
+  var history = {};
+  var db = null;
+  var user = null;
+  var downloads = null;
+  var profileCache = {};
+  var unsub = null;
+  var currentListId = null;
+
+  function loadSavedLists() {
+    try { var v = localStorage.getItem("gc_saved_lists"); return v ? JSON.parse(v) : []; } catch(e) { return []; }
+  }
+  function saveSavedLists(lists) {
+    try { localStorage.setItem("gc_saved_lists", JSON.stringify(lists)); } catch(e) {}
+  }
+  function loadListItems(listId) {
+    try { var v = localStorage.getItem("gc_list_" + listId); return v ? JSON.parse(v) : []; } catch(e) { return []; }
+  }
+  function saveListItems(listId, listItems) {
+    try { localStorage.setItem("gc_list_" + listId, JSON.stringify(listItems)); } catch(e) {}
+  }
+
+  function showView(viewId) {
+    var views = document.querySelectorAll(".view");
+    for (var i = 0; i < views.length; i++) views[i].classList.remove("active");
+    document.getElementById(viewId).classList.add("active");
+  }
+
+  function mergeRemoteLists(remoteLists) {
+    var local = loadSavedLists();
+    var localMap = {};
+    for (var i = 0; i < local.length; i++) localMap[local[i].id] = true;
+    var changed = false;
+    for (var j = 0; j < remoteLists.length; j++) {
+      if (!localMap[remoteLists[j].id]) {
+        local.push(remoteLists[j]);
+        if (remoteLists[j].items) {
+          saveListItems(remoteLists[j].id, remoteLists[j].items);
+        }
+        changed = true;
+      } else {
+        for (var k = 0; k < local.length; k++) {
+          if (local[k].id === remoteLists[j].id && remoteLists[j].items) {
+            local[k].name = remoteLists[j].name;
+            local[k].itemCount = remoteLists[j].itemCount;
+            local[k].date = remoteLists[j].date;
+            saveListItems(remoteLists[j].id, remoteLists[j].items);
+            changed = true;
+          }
+        }
+      }
+    }
+    if (changed) {
+      saveSavedLists(local);
+    }
+  }
+
+  function renderHome() {
+    var area = document.getElementById("savedListsArea");
+    var lists = loadSavedLists();
+    if (lists.length === 0) {
+      area.innerHTML = '<div class="empty-state"><div class="icon">\ud83d\udcdd</div><p>Nenhuma lista salva ainda.<br>Crie sua primeira lista!</p></div>';
+      return;
+    }
+    var html = '<div class="saved-lists-title">Listas salvas (' + lists.length + ')</div>';
+    for (var i = 0; i < lists.length; i++) {
+      (function(list, idx) {
+        var dateStr = "";
+        try { dateStr = new Date(list.date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch(e) { dateStr = list.date || ""; }
+        html += '<div class="saved-list-card" data-list-id="' + esc(list.id) + '">';
+        html += '<div class="saved-list-icon">\ud83d\uded2</div>';
+        html += '<div class="saved-list-info">';
+        html += '<div class="saved-list-name">' + esc(list.name) + '</div>';
+        html += '<div class="saved-list-meta">' + list.itemCount + ' itens \u00b7 ' + dateStr + '</div>';
+        html += '</div>';
+        html += '<div class="saved-list-actions">';
+        html += '<button class="btn-delete-list" data-del-idx="' + idx + '" title="Excluir">\u00d7</button>';
+        html += '</div>';
+        html += '</div>';
+      })(lists[i], i);
+    }
+    area.innerHTML = html;
+
+    var cards = area.querySelectorAll(".saved-list-card");
+    for (var c = 0; c < cards.length; c++) {
+      (function(card) {
+        card.addEventListener("click", function(ev) {
+          if (ev.target.classList.contains("btn-delete-list")) return;
+          var listId = card.getAttribute("data-list-id");
+          openList(listId);
+        });
+      })(cards[c]);
+    }
+
+    var delBtns = area.querySelectorAll(".btn-delete-list");
+    for (var d = 0; d < delBtns.length; d++) {
+      (function(btn) {
+        btn.addEventListener("click", function(ev) {
+          ev.stopPropagation();
+          var idx = parseInt(btn.getAttribute("data-del-idx"));
+          var allLists = loadSavedLists();
+          if (idx >= 0 && idx < allLists.length) {
+            var removed = allLists.splice(idx, 1)[0];
+            saveSavedLists(allLists);
+            try { localStorage.removeItem("gc_list_" + removed.id); } catch(e) {}
+            if (db && removed.id) {
+              try { db.doc("lists/" + removed.id).delete(); } catch(e) {}
+            }
+            showToast("Lista exclu\u00edda.");
+            renderHome();
+          }
+        });
+      })(delBtns[d]);
+    }
+  }
+
+  function openList(listId) {
+    var lists = loadSavedLists();
+    var found = null;
+    for (var i = 0; i < lists.length; i++) {
+      if (lists[i].id === listId) { found = lists[i]; break; }
+    }
+    currentListId = listId;
+    items = loadListItems(listId);
+    if (found) {
+      document.getElementById("inputListName").value = found.name;
+    }
+    renderList();
+    showView("viewEditor");
+  }
+
+  function createNewList() {
+    var id = "list_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    currentListId = id;
+    items = [];
+    document.getElementById("inputListName").value = "";
+    renderList();
+    showView("viewEditor");
+  }
+
+  function saveCurrentList() {
+    if (!currentListId) return;
+    var name = document.getElementById("inputListName").value.trim() || "Lista sem nome";
+    saveListItems(currentListId, items);
+    var listMeta = { id: currentListId, name: name, date: new Date().toISOString(), itemCount: items.length };
+    var lists = loadSavedLists();
+    var found = false;
+    for (var i = 0; i < lists.length; i++) {
+      if (lists[i].id === currentListId) {
+        lists[i].name = name;
+        lists[i].date = listMeta.date;
+        lists[i].itemCount = items.length;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      lists.unshift(listMeta);
+    }
+    saveSavedLists(lists);
+    if (db) {
+      try {
+        db.doc("lists/" + currentListId).set({
+          name: name,
+          date: listMeta.date,
+          itemCount: items.length,
+          itemsJson: JSON.stringify(items)
+        });
+      } catch(e) {}
+    }
+  }
+
+  function loadHistory() {
+    try { var v = localStorage.getItem("gc_history"); return v ? JSON.parse(v) : {}; } catch(e) { return {}; }
+  }
+  function saveHistory() {
+    try { localStorage.setItem("gc_history", JSON.stringify(history)); } catch(e) {}
+  }
+  history = loadHistory();
+
+  document.getElementById("btnNewList").addEventListener("click", createNewList);
+  document.getElementById("btnBack").addEventListener("click", function() {
+    if (items.length > 0) {
+      saveCurrentList();
+      showToast("Lista salva!");
+    }
+    showView("viewHome");
+    renderHome();
+  });
+
+  var tabBtns = document.querySelectorAll(".tab-btn");
+  var tabPanels = document.querySelectorAll(".tab-panel");
+  for (var t = 0; t < tabBtns.length; t++) {
+    (function(btn) {
+      btn.addEventListener("click", function() {
+        for (var j = 0; j < tabBtns.length; j++) tabBtns[j].classList.remove("active");
+        for (var j = 0; j < tabPanels.length; j++) tabPanels[j].classList.remove("active");
+        btn.classList.add("active");
+        var panel = document.getElementById("panel-" + btn.getAttribute("data-tab"));
+        if (panel) panel.classList.add("active");
+        var tab = btn.getAttribute("data-tab");
+        if (tab === "frequentes") renderFrequent();
+        if (tab === "essenciais") renderEssentials();
+      });
+    })(tabBtns[t]);
+  }
+
+  var inputName = document.getElementById("inputName");
+  var acList = document.getElementById("acList");
+  var inputQty = document.getElementById("inputQty");
+  var inputUnit = document.getElementById("inputUnit");
+  var inputCat = document.getElementById("inputCat");
+  var inputBrand = document.getElementById("inputBrand");
+  var btnAdd = document.getElementById("btnAdd");
+
+  function getAllKnown() {
+    var map = {};
+    for (var i = 0; i < ESSENTIALS.length; i++) {
+      var e = ESSENTIALS[i];
+      map[e.name.toLowerCase()] = e;
+    }
+    var keys = Object.keys(history);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var h = history[k];
+      if (!map[k]) {
+        map[k] = { name: k.charAt(0).toUpperCase() + k.slice(1), qty: h.lastQty || 1, unit: h.lastUnit || "un", cat: h.cat || "", brand: h.lastBrand || "" };
+      }
+    }
+    return map;
+  }
+
+  inputName.addEventListener("input", function() {
+    var val = inputName.value.trim().toLowerCase();
+    if (val.length < 2) { acList.classList.remove("show"); return; }
+    var known = getAllKnown();
+    var matches = [];
+    var allKeys = Object.keys(known);
+    for (var i = 0; i < allKeys.length && matches.length < 6; i++) {
+      if (allKeys[i].indexOf(val) !== -1) matches.push(known[allKeys[i]]);
+    }
+    if (matches.length === 0) { acList.classList.remove("show"); return; }
+    var html = "";
+    for (var j = 0; j < matches.length; j++) {
+      var m = matches[j];
+      html += '<div class="ac-option" data-name="' + esc(m.name) + '" data-qty="' + m.qty + '" data-unit="' + esc(m.unit) + '" data-cat="' + esc(m.cat || "") + '" data-brand="' + esc(m.brand || "") + '">';
+      html += "<span>" + esc(m.name) + "</span>";
+      if (m.brand) html += '<span class="ac-brand">' + esc(m.brand) + "</span>";
+      html += "</div>";
+    }
+    acList.innerHTML = html;
+    acList.classList.add("show");
+  });
+
+  acList.addEventListener("click", function(ev) {
+    var opt = ev.target.closest(".ac-option");
+    if (!opt) return;
+    inputName.value = opt.getAttribute("data-name");
+    inputQty.value = opt.getAttribute("data-qty");
+    inputUnit.value = opt.getAttribute("data-unit");
+    var c = opt.getAttribute("data-cat");
+    var b = opt.getAttribute("data-brand");
+    if (c) inputCat.value = c;
+    if (b) inputBrand.value = b;
+    acList.classList.remove("show");
+    inputName.focus();
+  });
+
+  document.addEventListener("click", function(ev) {
+    if (!ev.target.closest(".autocomplete-wrap")) acList.classList.remove("show");
+  });
+
+  function loadItemsLocal() {
+    if (currentListId) return loadListItems(currentListId);
+    try { var v = localStorage.getItem("gc_items"); return v ? JSON.parse(v) : []; } catch(e) { return []; }
+  }
+  function saveItemsLocal() {
+    if (currentListId) { saveListItems(currentListId, items); return; }
+    try { localStorage.setItem("gc_items", JSON.stringify(items)); } catch(e) {}
+  }
+
+  function genId() {
+    return "i_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function dataAddItem(data) {
+    data.id = genId();
+    items.push(data);
+    saveItemsLocal();
+    renderList();
+    if (db) {
+      try { db.doc("items/" + data.id).set({
+        name: data.name || "", qty: data.qty || 1, unit: data.unit || "un",
+        cat: data.cat || "Outros", brand: data.brand || "",
+        checked: data.checked ? true : false,
+        addedBy: data.addedBy || "", addedAt: data.addedAt || Date.now()
+      }); } catch(e) {}
+    }
+  }
+
+  function dataToggleItem(docId, checked) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].id === docId) { items[i].checked = checked; break; }
+    }
+    saveItemsLocal();
+    renderList();
+    if (db) {
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].id === docId) {
+          var it = items[i];
+          try { db.doc("items/" + docId).set({
+            name: it.name || "", qty: it.qty || 1, unit: it.unit || "un",
+            cat: it.cat || "Outros", brand: it.brand || "",
+            checked: checked, addedBy: it.addedBy || "", addedAt: it.addedAt || Date.now()
+          }); } catch(e) {}
+          break;
+        }
+      }
+    }
+  }
+
+  function dataDeleteItem(docId) {
+    var newItems = [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].id !== docId) newItems.push(items[i]);
+    }
+    items = newItems;
+    saveItemsLocal();
+    renderList();
+    if (db) {
+      try { db.doc("items/" + docId).delete(); } catch(e) {}
+    }
+  }
+
+  function dataClearChecked() {
+    var toDelete = [];
+    var newItems = [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].checked) {
+        toDelete.push(items[i].id);
+      } else {
+        newItems.push(items[i]);
+      }
+    }
+    items = newItems;
+    saveItemsLocal();
+    renderList();
+    if (db) {
+      for (var d = 0; d < toDelete.length; d++) {
+        try { db.doc("items/" + toDelete[d]).delete(); } catch(e) {}
+      }
+    }
+  }
+
+  function addItem() {
+    var name = inputName.value.trim();
+    if (!name) return;
+    var qty = parseFloat(inputQty.value) || 1;
+    var unit = inputUnit.value;
+    var cat = inputCat.value;
+    var brand = inputBrand.value.trim();
+    if (!cat) {
+      var kn = KNOWN[name.toLowerCase()];
+      cat = kn ? kn.cat : "Outros";
+    }
+    var userId = "";
+    if (user) {
+      try { userId = user.me(); } catch(e) { userId = ""; }
+    }
+    var data = { name: name, qty: qty, unit: unit, cat: cat, brand: brand, checked: false, addedBy: userId, addedAt: Date.now() };
+    dataAddItem(data);
+    var key = name.toLowerCase();
+    if (!history[key]) history[key] = { count: 0 };
+    history[key].count++;
+    history[key].lastAdded = new Date().toISOString();
+    history[key].lastQty = qty;
+    history[key].lastUnit = unit;
+    history[key].lastBrand = brand;
+    history[key].cat = cat;
+    saveHistory();
+    inputName.value = "";
+    inputQty.value = "1";
+    inputUnit.value = "un";
+    inputCat.value = "";
+    inputBrand.value = "";
+    acList.classList.remove("show");
+  }
+
+  function addItemDirect(obj) {
+    var userId = "";
+    if (user) {
+      try { userId = user.me(); } catch(e) { userId = ""; }
+    }
+    var data = { name: obj.name, qty: obj.qty, unit: obj.unit, cat: obj.cat, brand: obj.brand || "", checked: false, addedBy: userId, addedAt: Date.now() };
+    dataAddItem(data);
+    var key = obj.name.toLowerCase();
+    if (!history[key]) history[key] = { count: 0 };
+    history[key].count++;
+    history[key].lastAdded = new Date().toISOString();
+    history[key].lastQty = obj.qty;
+    history[key].lastUnit = obj.unit;
+    history[key].lastBrand = obj.brand || "";
+    history[key].cat = obj.cat;
+    saveHistory();
+  }
+
+  btnAdd.addEventListener("click", addItem);
+  inputName.addEventListener("keydown", function(ev) { if (ev.key === "Enter") addItem(); });
+
+  function resolveNames(ids) {
+    if (!user || !ids.length) return Promise.resolve({});
+    var toResolve = [];
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i] && !profileCache[ids[i]]) toResolve.push(ids[i]);
+    }
+    if (toResolve.length === 0) return Promise.resolve(profileCache);
+    return user.profiles(toResolve).then(function(ps) {
+      var keys = Object.keys(ps);
+      for (var i = 0; i < keys.length; i++) {
+        profileCache[keys[i]] = ps[keys[i]];
+      }
+      return profileCache;
+    }).catch(function() { return profileCache; });
+  }
+
+  function renderList() {
+    var area = document.getElementById("listArea");
+    var summary = document.getElementById("summaryBar");
+    var exportBar = document.getElementById("exportBar");
+    if (items.length === 0) {
+      area.innerHTML = '<div class="empty-state"><div class="icon">\ud83d\uded2</div><p>Sua lista est\u00e1 vazia.<br>Adicione itens acima ou confira os essenciais.</p></div>';
+      exportBar.style.display = "none";
+      summary.style.display = "none";
+      renderSuggestions();
+      return;
+    }
+    var userIds = [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].addedBy) userIds.push(items[i].addedBy);
+    }
+    resolveNames(userIds).then(function() {
+      buildListHTML();
+    });
+  }
+
+  function buildListHTML() {
+    var area = document.getElementById("listArea");
+    var summary = document.getElementById("summaryBar");
+    var exportBar = document.getElementById("exportBar");
+    var groups = {};
+    var catOrder = Object.keys(CATEGORIES);
+    for (var i = 0; i < items.length; i++) {
+      var c = items[i].cat || "Outros";
+      if (!groups[c]) groups[c] = [];
+      groups[c].push(items[i]);
+    }
+    var checkedCount = 0;
+    for (var i = 0; i < items.length; i++) { if (items[i].checked) checkedCount++; }
+    exportBar.style.display = "flex";
+    summary.style.display = "flex";
+    summary.innerHTML = '<span><strong>' + items.length + '</strong> itens \u00b7 <strong>' + checkedCount + '</strong> comprados</span>' +
+      (checkedCount > 0 ? '<button class="btn-clear" id="btnClearChecked">Limpar comprados</button>' : '');
+    var cl = document.getElementById("btnClearChecked");
+    if (cl) {
+      cl.addEventListener("click", function() {
+        dataClearChecked();
+      });
+    }
+    var html = "";
+    for (var ci = 0; ci < catOrder.length; ci++) {
+      var cat = catOrder[ci];
+      if (!groups[cat]) continue;
+      var icon = CATEGORIES[cat] || "\ud83d\udce6";
+      var catItems = groups[cat];
+      html += '<div class="category-group">';
+      html += '<div class="category-header"><span class="category-icon">' + icon + '</span><span class="category-title">' + esc(cat) + '</span><span class="category-count">' + catItems.length + '</span></div>';
+      for (var ii = 0; ii < catItems.length; ii++) {
+        var item = catItems[ii];
+        var qtyStr = (item.qty % 1 === 0 ? String(item.qty) : item.qty.toFixed(1)) + " " + item.unit;
+        var addedByName = "";
+        if (item.addedBy && profileCache[item.addedBy]) {
+          addedByName = profileCache[item.addedBy].name || "";
+        }
+        html += '<div class="item' + (item.checked ? " checked" : "") + '" data-id="' + esc(item.id) + '">';
+        html += '<div class="item-check">' + (item.checked ? "\u2713" : "") + '</div>';
+        html += '<div class="item-info"><div class="item-name">' + esc(item.name) + '</div>';
+        if (item.brand) html += '<div class="item-detail">' + esc(item.brand) + '</div>';
+        if (addedByName) html += '<div class="added-by">por ' + esc(addedByName) + '</div>';
+        html += '</div>';
+        html += '<span class="item-qty">' + esc(qtyStr) + '</span>';
+        html += '<button class="item-delete" title="Remover">\u00d7</button>';
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    area.innerHTML = html;
+    var checks = area.querySelectorAll(".item-check");
+    for (var i = 0; i < checks.length; i++) {
+      (function(el) {
+        el.addEventListener("click", function() {
+          var row = el.closest(".item");
+          var docId = row.getAttribute("data-id");
+          var item = null;
+          for (var j = 0; j < items.length; j++) {
+            if (items[j].id === docId) { item = items[j]; break; }
+          }
+          if (item) dataToggleItem(docId, !item.checked);
+        });
+      })(checks[i]);
+    }
+    var dels = area.querySelectorAll(".item-delete");
+    for (var i = 0; i < dels.length; i++) {
+      (function(el) {
+        el.addEventListener("click", function() {
+          var row = el.closest(".item");
+          var docId = row.getAttribute("data-id");
+          dataDeleteItem(docId);
+        });
+      })(dels[i]);
+    }
+    renderSuggestions();
+  }
+
+  function renderSuggestions() {
+    var bar = document.getElementById("suggestionsBar");
+    var currentNames = {};
+    for (var i = 0; i < items.length; i++) currentNames[items[i].name.toLowerCase()] = true;
+    var entries = [];
+    var hKeys = Object.keys(history);
+    for (var i = 0; i < hKeys.length; i++) {
+      if (!currentNames[hKeys[i]]) entries.push({ key: hKeys[i], data: history[hKeys[i]] });
+    }
+    entries.sort(function(a, b) { return b.data.count - a.data.count; });
+    entries = entries.slice(0, 5);
+    if (entries.length === 0) { bar.style.display = "none"; return; }
+    bar.style.display = "flex";
+    var html = '<span class="label">Sugest\u00f5es:</span>';
+    for (var i = 0; i < entries.length; i++) {
+      var displayName = entries[i].key.charAt(0).toUpperCase() + entries[i].key.slice(1);
+      html += '<button class="sug-chip" data-skey="' + esc(entries[i].key) + '">' + esc(displayName) + '</button>';
+    }
+    bar.innerHTML = html;
+    var chips = bar.querySelectorAll(".sug-chip");
+    for (var i = 0; i < chips.length; i++) {
+      (function(chip) {
+        chip.addEventListener("click", function() {
+          var k = chip.getAttribute("data-skey");
+          var h = history[k];
+          if (!h) return;
+          addItemDirect({
+            name: k.charAt(0).toUpperCase() + k.slice(1),
+            qty: h.lastQty || 1,
+            unit: h.lastUnit || "un",
+            cat: h.cat || "Outros",
+            brand: h.lastBrand || ""
+          });
+        });
+      })(chips[i]);
+    }
+  }
+
+  function renderFrequent() {
+    var area = document.getElementById("freqArea");
+    var entries = [];
+    var hKeys = Object.keys(history);
+    for (var i = 0; i < hKeys.length; i++) {
+      entries.push({ key: hKeys[i], data: history[hKeys[i]] });
+    }
+    entries.sort(function(a, b) { return b.data.count - a.data.count; });
+    if (entries.length === 0) {
+      area.innerHTML = '<div class="empty-state"><div class="icon">\ud83d\udcca</div><p>Ainda sem hist\u00f3rico.<br>Os itens comprados com frequ\u00eancia aparecer\u00e3o aqui.</p></div>';
+      return;
+    }
+    var maxCount = entries[0].data.count;
+    var currentNames = {};
+    for (var i = 0; i < items.length; i++) currentNames[items[i].name.toLowerCase()] = true;
+    var html = "";
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var pct = Math.round((entry.data.count / maxCount) * 100);
+      var displayName = entry.key.charAt(0).toUpperCase() + entry.key.slice(1);
+      var inList = currentNames[entry.key];
+      html += '<div class="freq-item">';
+      html += '<span class="freq-name">' + esc(displayName) + '</span>';
+      html += '<div class="freq-bar-wrap"><div class="freq-bar" style="width:' + pct + '%"></div></div>';
+      html += '<span class="freq-count">' + entry.data.count + 'x</span>';
+      if (inList) {
+        html += '<span style="font-size:0.75rem;color:var(--green)">na lista</span>';
+      } else {
+        html += '<button class="btn-re-add" data-rkey="' + esc(entry.key) + '">+ Lista</button>';
+      }
+      html += '</div>';
+    }
+    area.innerHTML = html;
+    var btns = area.querySelectorAll(".btn-re-add");
+    for (var i = 0; i < btns.length; i++) {
+      (function(btn) {
+        btn.addEventListener("click", function() {
+          var k = btn.getAttribute("data-rkey");
+          var h = history[k];
+          if (!h) return;
+          addItemDirect({
+            name: k.charAt(0).toUpperCase() + k.slice(1),
+            qty: h.lastQty || 1,
+            unit: h.lastUnit || "un",
+            cat: h.cat || "Outros",
+            brand: h.lastBrand || ""
+          });
+          renderFrequent();
+        });
+      })(btns[i]);
+    }
+  }
+
+  function renderEssentials() {
+    var area = document.getElementById("essArea");
+    var currentNames = {};
+    for (var i = 0; i < items.length; i++) currentNames[items[i].name.toLowerCase()] = true;
+    var groups = {};
+    for (var i = 0; i < ESSENTIALS.length; i++) {
+      var e = ESSENTIALS[i];
+      if (!groups[e.cat]) groups[e.cat] = [];
+      groups[e.cat].push(e);
+    }
+    var catOrder = Object.keys(CATEGORIES);
+    var html = '<p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:14px;">Itens indispens\u00e1veis para a despensa. Toque para adicionar \u00e0 lista.</p>';
+    for (var ci = 0; ci < catOrder.length; ci++) {
+      var cat = catOrder[ci];
+      if (!groups[cat]) continue;
+      var icon = CATEGORIES[cat] || "\ud83d\udce6";
+      html += '<div class="category-group">';
+      html += '<div class="category-header"><span class="category-icon">' + icon + '</span><span class="category-title">' + esc(cat) + '</span></div>';
+      var gItems = groups[cat];
+      for (var ii = 0; ii < gItems.length; ii++) {
+        var e = gItems[ii];
+        var inList = currentNames[e.name.toLowerCase()];
+        var qtyStr = (e.qty % 1 === 0 ? String(e.qty) : e.qty.toFixed(1)) + " " + e.unit;
+        html += '<div class="freq-item">';
+        html += '<span class="freq-name">' + esc(e.name) + '</span>';
+        html += '<span class="item-detail" style="flex:1;text-align:right;margin-right:8px;">' + esc(e.brand || "") + '</span>';
+        html += '<span class="item-qty" style="margin-right:8px;">' + esc(qtyStr) + '</span>';
+        if (inList) {
+          html += '<span style="font-size:0.75rem;color:var(--green)">na lista</span>';
+        } else {
+          html += '<button class="btn-re-add" data-ename="' + esc(e.name) + '" data-eqty="' + e.qty + '" data-eunit="' + esc(e.unit) + '" data-ecat="' + esc(e.cat) + '" data-ebrand="' + esc(e.brand || "") + '">+ Lista</button>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    area.innerHTML = html;
+    var btns = area.querySelectorAll(".btn-re-add");
+    for (var i = 0; i < btns.length; i++) {
+      (function(btn) {
+        btn.addEventListener("click", function() {
+          addItemDirect({
+            name: btn.getAttribute("data-ename"),
+            qty: parseFloat(btn.getAttribute("data-eqty")),
+            unit: btn.getAttribute("data-eunit"),
+            cat: btn.getAttribute("data-ecat"),
+            brand: btn.getAttribute("data-ebrand")
+          });
+          renderEssentials();
+        });
+      })(btns[i]);
+    }
+  }
+
+  function initDownloads() {
+    if (typeof claude === "undefined" || !claude || typeof claude.use !== "function") return;
+    try {
+      claude.use("downloads").then(function(dl) {
+        downloads = dl;
+      }).catch(function() {
+        downloads = null;
+      });
+    } catch(err) {
+      downloads = null;
+    }
+  }
+
+  document.getElementById("btnExport").addEventListener("click", function() {
+    var btn = document.getElementById("btnExport");
+    if (items.length === 0) { showToast("A lista est\u00e1 vazia."); return; }
+    btn.disabled = true;
+    btn.textContent = "Gerando...";
+    var unchecked = [];
+    var checked = [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].checked) checked.push(items[i]);
+      else unchecked.push(items[i]);
+    }
+    var groups = {};
+    var catOrder = Object.keys(CATEGORIES);
+    for (var i = 0; i < unchecked.length; i++) {
+      var c = unchecked[i].cat || "Outros";
+      if (!groups[c]) groups[c] = [];
+      groups[c].push(unchecked[i]);
+    }
+    var dateStr = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>';
+    doc += 'body{font-family:Helvetica,Arial,sans-serif;padding:40px;color:#222;max-width:700px;margin:0 auto}';
+    doc += 'h1{font-size:22px;margin-bottom:4px}p.date{color:#888;font-size:13px;margin-bottom:24px}';
+    doc += '.cat{margin-bottom:18px}.cat-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#888;padding-bottom:4px;border-bottom:1px solid #ddd;margin-bottom:6px}';
+    doc += '.row{display:flex;align-items:center;padding:5px 0;font-size:14px;border-bottom:1px solid #f0f0f0}';
+    doc += '.cb{width:14px;height:14px;border:1.5px solid #bbb;border-radius:3px;margin-right:10px;flex-shrink:0}';
+    doc += '.nm{flex:1}.br{color:#999;font-size:12px;margin-left:8px}.qt{font-weight:600;color:#c45d3e;white-space:nowrap}';
+    doc += '.dn .nm{text-decoration:line-through;color:#aaa}.dn .qt{color:#aaa}';
+    doc += '.ft{margin-top:30px;padding-top:12px;border-top:1px solid #ddd;font-size:11px;color:#aaa;text-align:center}';
+    doc += '</style></head><body>';
+    doc += '<h1>Lista de Compras</h1>';
+    doc += '<p class="date">' + dateStr + ' \u00b7 ' + items.length + ' itens</p>';
+    for (var ci = 0; ci < catOrder.length; ci++) {
+      var cat = catOrder[ci];
+      if (!groups[cat]) continue;
+      doc += '<div class="cat"><div class="cat-title">' + (CATEGORIES[cat] || "") + " " + esc(cat) + '</div>';
+      var gItems = groups[cat];
+      for (var ii = 0; ii < gItems.length; ii++) {
+        var item = gItems[ii];
+        var q = (item.qty % 1 === 0 ? String(item.qty) : item.qty.toFixed(1)) + " " + item.unit;
+        doc += '<div class="row"><div class="cb"></div><span class="nm">' + esc(item.name);
+        if (item.brand) doc += '<span class="br">' + esc(item.brand) + '</span>';
+        doc += '</span><span class="qt">' + esc(q) + '</span></div>';
+      }
+      doc += '</div>';
+    }
+    if (checked.length > 0) {
+      doc += '<p style="font-size:12px;color:#aaa;margin-top:24px;text-transform:uppercase;letter-spacing:.05em">Comprados (' + checked.length + ')</p>';
+      for (var i = 0; i < checked.length; i++) {
+        var item = checked[i];
+        var q = (item.qty % 1 === 0 ? String(item.qty) : item.qty.toFixed(1)) + " " + item.unit;
+        doc += '<div class="row dn"><div class="cb"></div><span class="nm">' + esc(item.name) + '</span><span class="qt">' + esc(q) + '</span></div>';
+      }
+    }
+    doc += '<div class="ft">Lista de Compras \u00b7 ' + dateStr + '</div>';
+    doc += '</body></html>';
+    function doFallbackDownload(html) {
+      try {
+        var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "lista-de-compras.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        btn.disabled = false;
+        btn.textContent = "Exportar Lista";
+        showToast("Lista exportada com sucesso!");
+      } catch(e2) {
+        btn.disabled = false;
+        btn.textContent = "Exportar Lista";
+        showToast("Erro ao exportar.");
+      }
+    }
+    if (downloads) {
+      downloads.save({ filename: "lista-de-compras.html", data: doc }).then(function() {
+        btn.disabled = false;
+        btn.textContent = "Exportar Lista";
+        showToast("Lista exportada com sucesso!");
+      }).catch(function() {
+        doFallbackDownload(doc);
+      });
+    } else {
+      doFallbackDownload(doc);
+    }
+  });
+
+  document.getElementById("btnSave").addEventListener("click", function() {
+    var btn = document.getElementById("btnSave");
+    btn.disabled = true;
+    btn.textContent = "Salvando...";
+    saveCurrentList();
+    setTimeout(function() {
+      btn.disabled = false;
+      btn.textContent = "Salvar e Compartilhar";
+      var shareUrl = window.location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(function() {
+          showToast("Lista salva! Link copiado.");
+        }).catch(function() {
+          showToast("Lista salva!");
+        });
+      } else {
+        showToast("Lista salva!");
+      }
+      showView("viewHome");
+      renderHome();
+    }, 400);
+  });
+
+  document.getElementById("btnWhatsapp").addEventListener("click", function(ev) {
+    ev.preventDefault();
+    if (items.length === 0) { showToast("A lista est\u00e1 vazia."); return; }
+    var catOrder = Object.keys(CATEGORIES);
+    var groups = {};
+    for (var i = 0; i < items.length; i++) {
+      var c = items[i].cat || "Outros";
+      if (!groups[c]) groups[c] = [];
+      groups[c].push(items[i]);
+    }
+    var text = "\ud83d\uded2 *Lista de Compras*\n";
+    var dateStr = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    text += dateStr + " \u00b7 " + items.length + " itens\n";
+    for (var ci = 0; ci < catOrder.length; ci++) {
+      var cat = catOrder[ci];
+      if (!groups[cat]) continue;
+      var icon = CATEGORIES[cat] || "";
+      text += "\n" + icon + " *" + cat + "*\n";
+      var gItems = groups[cat];
+      for (var ii = 0; ii < gItems.length; ii++) {
+        var item = gItems[ii];
+        var q = (item.qty % 1 === 0 ? String(item.qty) : item.qty.toFixed(1)) + " " + item.unit;
+        var check = item.checked ? "\u2705" : "\u2b1c";
+        var line = check + " " + item.name + " \u2014 " + q;
+        if (item.brand) line += " (" + item.brand + ")";
+        text += line + "\n";
+      }
+    }
+    var url = "https://wa.me/?text=" + encodeURIComponent(text);
+    window.open(url, "_blank");
+  });
+
+  function initApp() {
+    items = loadItemsLocal();
+    renderList();
+    if (typeof claude === "undefined" || !claude || typeof claude.use !== "function") {
+      return;
+    }
+    try {
+      claude.use("downloads").then(function(dl) { downloads = dl; }).catch(function() {});
+    } catch(e) {}
+    try {
+      claude.use("user").then(function(u) { user = u; }).catch(function() {});
+    } catch(e) {}
+    try {
+      claude.use("db").then(function(d) {
+        if (!d) return;
+        db = d;
+        try {
+          db.collection("lists").onSnapshot(function(snap) {
+            var remoteLists = [];
+            for (var i = 0; i < snap.docs.length; i++) {
+              var rdoc = snap.docs[i];
+              var rdata = rdoc.data();
+              var listItems = [];
+              if (rdata.itemsJson) {
+                try { listItems = JSON.parse(rdata.itemsJson); } catch(e) {}
+              }
+              remoteLists.push({
+                id: rdoc.id,
+                name: rdata.name || "Lista",
+                date: rdata.date || new Date().toISOString(),
+                itemCount: rdata.itemCount || 0,
+                items: listItems
+              });
+            }
+            if (remoteLists.length > 0) {
+              mergeRemoteLists(remoteLists);
+              if (document.getElementById("viewHome").classList.contains("active")) {
+                renderHome();
+              }
+              if (currentListId) {
+                for (var r = 0; r < remoteLists.length; r++) {
+                  if (remoteLists[r].id === currentListId && remoteLists[r].items.length > 0) {
+                    items = remoteLists[r].items;
+                    renderList();
+                    break;
+                  }
+                }
+              }
+            }
+          });
+        } catch(e) {}
+      }).catch(function() {});
+    } catch(e) {}
+  }
+
+  initApp();
+  try {
+    var oldItems = localStorage.getItem("gc_items");
+    if (oldItems) {
+      var parsed = JSON.parse(oldItems);
+      if (parsed && parsed.length > 0) {
+        var migId = "list_migrated";
+        saveListItems(migId, parsed);
+        var lists = loadSavedLists();
+        var alreadyMigrated = false;
+        for (var m = 0; m < lists.length; m++) { if (lists[m].id === migId) { alreadyMigrated = true; break; } }
+        if (!alreadyMigrated) {
+          lists.unshift({ id: migId, name: "Minha Lista", date: new Date().toISOString(), itemCount: parsed.length });
+          saveSavedLists(lists);
+        }
+      }
+    }
+  } catch(e) {}
+  renderHome();
+})();
+</script>
+</body>
+</html>
