@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Compras">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
 :root {
   --bg: #f5f3ef;
@@ -261,6 +263,19 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
 (function() {
   "use strict";
 
+  // Firebase Configuration
+  var firebaseConfig = {
+    apiKey: "AIzaSyDBBVr3yN6S09RT_BKI9A0uz06uE1tBudg",
+    authDomain: "lista-de-compras-c2430.firebaseapp.com",
+    databaseURL: "https://lista-de-compras-c2430-default-rtdb.firebaseio.com",
+    projectId: "lista-de-compras-c2430",
+    storageBucket: "lista-de-compras-c2430.firebasestorage.app",
+    messagingSenderId: "672453650124",
+    appId: "1:672453650124:web:d230924d45e77ea0c14469"
+  };
+  firebase.initializeApp(firebaseConfig);
+  var fbDb = firebase.database();
+
   var CATEGORIES = {
     "Hortifruti": "\ud83e\udd6c",
     "Carnes": "\ud83e\udd69",
@@ -327,13 +342,58 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
 
   var items = [];
   var history = {};
-  var db = null;
-  var user = null;
-  var downloads = null;
-  var profileCache = {};
-  var unsub = null;
   var currentListId = null;
+  var listenersActive = false;
 
+  // --- Firebase helpers ---
+  function fbSaveList(listId, name, listItems) {
+    var data = {
+      name: name,
+      date: new Date().toISOString(),
+      itemCount: listItems.length,
+      items: {}
+    };
+    for (var i = 0; i < listItems.length; i++) {
+      var it = listItems[i];
+      data.items[it.id] = {
+        name: it.name || "",
+        qty: it.qty || 1,
+        unit: it.unit || "un",
+        cat: it.cat || "Outros",
+        brand: it.brand || "",
+        checked: it.checked ? true : false,
+        addedAt: it.addedAt || Date.now()
+      };
+    }
+    fbDb.ref("lists/" + listId).set(data);
+  }
+
+  function fbDeleteList(listId) {
+    fbDb.ref("lists/" + listId).remove();
+  }
+
+  function fbSaveItem(listId, item) {
+    fbDb.ref("lists/" + listId + "/items/" + item.id).set({
+      name: item.name || "",
+      qty: item.qty || 1,
+      unit: item.unit || "un",
+      cat: item.cat || "Outros",
+      brand: item.brand || "",
+      checked: item.checked ? true : false,
+      addedAt: item.addedAt || Date.now()
+    });
+  }
+
+  function fbDeleteItem(listId, itemId) {
+    fbDb.ref("lists/" + listId + "/items/" + itemId).remove();
+    fbDb.ref("lists/" + listId + "/itemCount").set(items.length);
+  }
+
+  function fbUpdateItemCount(listId, count) {
+    fbDb.ref("lists/" + listId + "/itemCount").set(count);
+  }
+
+  // --- localStorage helpers (fallback/cache) ---
   function loadSavedLists() {
     try { var v = localStorage.getItem("gc_saved_lists"); return v ? JSON.parse(v) : []; } catch(e) { return []; }
   }
@@ -353,35 +413,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     document.getElementById(viewId).classList.add("active");
   }
 
-  function mergeRemoteLists(remoteLists) {
-    var local = loadSavedLists();
-    var localMap = {};
-    for (var i = 0; i < local.length; i++) localMap[local[i].id] = true;
-    var changed = false;
-    for (var j = 0; j < remoteLists.length; j++) {
-      if (!localMap[remoteLists[j].id]) {
-        local.push(remoteLists[j]);
-        if (remoteLists[j].items) {
-          saveListItems(remoteLists[j].id, remoteLists[j].items);
-        }
-        changed = true;
-      } else {
-        for (var k = 0; k < local.length; k++) {
-          if (local[k].id === remoteLists[j].id && remoteLists[j].items) {
-            local[k].name = remoteLists[j].name;
-            local[k].itemCount = remoteLists[j].itemCount;
-            local[k].date = remoteLists[j].date;
-            saveListItems(remoteLists[j].id, remoteLists[j].items);
-            changed = true;
-          }
-        }
-      }
-    }
-    if (changed) {
-      saveSavedLists(local);
-    }
-  }
-
+  // --- Home view ---
   function renderHome() {
     var area = document.getElementById("savedListsArea");
     var lists = loadSavedLists();
@@ -398,7 +430,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
         html += '<div class="saved-list-icon">\ud83d\uded2</div>';
         html += '<div class="saved-list-info">';
         html += '<div class="saved-list-name">' + esc(list.name) + '</div>';
-        html += '<div class="saved-list-meta">' + list.itemCount + ' itens \u00b7 ' + dateStr + '</div>';
+        html += '<div class="saved-list-meta">' + (list.itemCount || 0) + ' itens \u00b7 ' + dateStr + '</div>';
         html += '</div>';
         html += '<div class="saved-list-actions">';
         html += '<button class="btn-delete-list" data-del-idx="' + idx + '" title="Excluir">\u00d7</button>';
@@ -430,9 +462,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
             var removed = allLists.splice(idx, 1)[0];
             saveSavedLists(allLists);
             try { localStorage.removeItem("gc_list_" + removed.id); } catch(e) {}
-            if (db && removed.id) {
-              try { db.doc("lists/" + removed.id).delete(); } catch(e) {}
-            }
+            fbDeleteList(removed.id);
             showToast("Lista exclu\u00edda.");
             renderHome();
           }
@@ -454,9 +484,41 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     }
     renderList();
     showView("viewEditor");
+    // Listen for real-time changes on this list
+    listenToList(listId);
+  }
+
+  function listenToList(listId) {
+    if (listenersActive) return;
+    listenersActive = true;
+    fbDb.ref("lists/" + listId + "/items").on("value", function(snap) {
+      var data = snap.val();
+      if (!data) return;
+      var remoteItems = [];
+      var keys = Object.keys(data);
+      for (var i = 0; i < keys.length; i++) {
+        var it = data[keys[i]];
+        it.id = keys[i];
+        remoteItems.push(it);
+      }
+      // Only update if the data is actually different
+      if (JSON.stringify(remoteItems) !== JSON.stringify(items)) {
+        items = remoteItems;
+        saveListItems(listId, items);
+        renderList();
+      }
+    });
+  }
+
+  function stopListening() {
+    if (currentListId) {
+      fbDb.ref("lists/" + currentListId + "/items").off();
+    }
+    listenersActive = false;
   }
 
   function createNewList() {
+    stopListening();
     var id = "list_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
     currentListId = id;
     items = [];
@@ -485,16 +547,8 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
       lists.unshift(listMeta);
     }
     saveSavedLists(lists);
-    if (db) {
-      try {
-        db.doc("lists/" + currentListId).set({
-          name: name,
-          date: listMeta.date,
-          itemCount: items.length,
-          itemsJson: JSON.stringify(items)
-        });
-      } catch(e) {}
-    }
+    // Save to Firebase
+    fbSaveList(currentListId, name, items);
   }
 
   function loadHistory() {
@@ -511,6 +565,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
       saveCurrentList();
       showToast("Lista salva!");
     }
+    stopListening();
     showView("viewHome");
     renderHome();
   });
@@ -597,10 +652,6 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     if (!ev.target.closest(".autocomplete-wrap")) acList.classList.remove("show");
   });
 
-  function loadItemsLocal() {
-    if (currentListId) return loadListItems(currentListId);
-    try { var v = localStorage.getItem("gc_items"); return v ? JSON.parse(v) : []; } catch(e) { return []; }
-  }
   function saveItemsLocal() {
     if (currentListId) { saveListItems(currentListId, items); return; }
     try { localStorage.setItem("gc_items", JSON.stringify(items)); } catch(e) {}
@@ -615,13 +666,9 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     items.push(data);
     saveItemsLocal();
     renderList();
-    if (db) {
-      try { db.doc("items/" + data.id).set({
-        name: data.name || "", qty: data.qty || 1, unit: data.unit || "un",
-        cat: data.cat || "Outros", brand: data.brand || "",
-        checked: data.checked ? true : false,
-        addedBy: data.addedBy || "", addedAt: data.addedAt || Date.now()
-      }); } catch(e) {}
+    if (currentListId) {
+      fbSaveItem(currentListId, data);
+      fbUpdateItemCount(currentListId, items.length);
     }
   }
 
@@ -631,15 +678,10 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     }
     saveItemsLocal();
     renderList();
-    if (db) {
+    if (currentListId) {
       for (var i = 0; i < items.length; i++) {
         if (items[i].id === docId) {
-          var it = items[i];
-          try { db.doc("items/" + docId).set({
-            name: it.name || "", qty: it.qty || 1, unit: it.unit || "un",
-            cat: it.cat || "Outros", brand: it.brand || "",
-            checked: checked, addedBy: it.addedBy || "", addedAt: it.addedAt || Date.now()
-          }); } catch(e) {}
+          fbSaveItem(currentListId, items[i]);
           break;
         }
       }
@@ -654,8 +696,8 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     items = newItems;
     saveItemsLocal();
     renderList();
-    if (db) {
-      try { db.doc("items/" + docId).delete(); } catch(e) {}
+    if (currentListId) {
+      fbDeleteItem(currentListId, docId);
     }
   }
 
@@ -672,10 +714,11 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     items = newItems;
     saveItemsLocal();
     renderList();
-    if (db) {
+    if (currentListId) {
       for (var d = 0; d < toDelete.length; d++) {
-        try { db.doc("items/" + toDelete[d]).delete(); } catch(e) {}
+        fbDeleteItem(currentListId, toDelete[d]);
       }
+      fbUpdateItemCount(currentListId, items.length);
     }
   }
 
@@ -690,11 +733,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
       var kn = KNOWN[name.toLowerCase()];
       cat = kn ? kn.cat : "Outros";
     }
-    var userId = "";
-    if (user) {
-      try { userId = user.me(); } catch(e) { userId = ""; }
-    }
-    var data = { name: name, qty: qty, unit: unit, cat: cat, brand: brand, checked: false, addedBy: userId, addedAt: Date.now() };
+    var data = { name: name, qty: qty, unit: unit, cat: cat, brand: brand, checked: false, addedAt: Date.now() };
     dataAddItem(data);
     var key = name.toLowerCase();
     if (!history[key]) history[key] = { count: 0 };
@@ -714,11 +753,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
   }
 
   function addItemDirect(obj) {
-    var userId = "";
-    if (user) {
-      try { userId = user.me(); } catch(e) { userId = ""; }
-    }
-    var data = { name: obj.name, qty: obj.qty, unit: obj.unit, cat: obj.cat, brand: obj.brand || "", checked: false, addedBy: userId, addedAt: Date.now() };
+    var data = { name: obj.name, qty: obj.qty, unit: obj.unit, cat: obj.cat, brand: obj.brand || "", checked: false, addedAt: Date.now() };
     dataAddItem(data);
     var key = obj.name.toLowerCase();
     if (!history[key]) history[key] = { count: 0 };
@@ -734,22 +769,6 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
   btnAdd.addEventListener("click", addItem);
   inputName.addEventListener("keydown", function(ev) { if (ev.key === "Enter") addItem(); });
 
-  function resolveNames(ids) {
-    if (!user || !ids.length) return Promise.resolve({});
-    var toResolve = [];
-    for (var i = 0; i < ids.length; i++) {
-      if (ids[i] && !profileCache[ids[i]]) toResolve.push(ids[i]);
-    }
-    if (toResolve.length === 0) return Promise.resolve(profileCache);
-    return user.profiles(toResolve).then(function(ps) {
-      var keys = Object.keys(ps);
-      for (var i = 0; i < keys.length; i++) {
-        profileCache[keys[i]] = ps[keys[i]];
-      }
-      return profileCache;
-    }).catch(function() { return profileCache; });
-  }
-
   function renderList() {
     var area = document.getElementById("listArea");
     var summary = document.getElementById("summaryBar");
@@ -761,13 +780,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
       renderSuggestions();
       return;
     }
-    var userIds = [];
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].addedBy) userIds.push(items[i].addedBy);
-    }
-    resolveNames(userIds).then(function() {
-      buildListHTML();
-    });
+    buildListHTML();
   }
 
   function buildListHTML() {
@@ -804,15 +817,10 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
       for (var ii = 0; ii < catItems.length; ii++) {
         var item = catItems[ii];
         var qtyStr = (item.qty % 1 === 0 ? String(item.qty) : item.qty.toFixed(1)) + " " + item.unit;
-        var addedByName = "";
-        if (item.addedBy && profileCache[item.addedBy]) {
-          addedByName = profileCache[item.addedBy].name || "";
-        }
         html += '<div class="item' + (item.checked ? " checked" : "") + '" data-id="' + esc(item.id) + '">';
         html += '<div class="item-check">' + (item.checked ? "\u2713" : "") + '</div>';
         html += '<div class="item-info"><div class="item-name">' + esc(item.name) + '</div>';
         if (item.brand) html += '<div class="item-detail">' + esc(item.brand) + '</div>';
-        if (addedByName) html += '<div class="added-by">por ' + esc(addedByName) + '</div>';
         html += '</div>';
         html += '<span class="item-qty">' + esc(qtyStr) + '</span>';
         html += '<button class="item-delete" title="Remover">\u00d7</button>';
@@ -993,19 +1001,6 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     }
   }
 
-  function initDownloads() {
-    if (typeof claude === "undefined" || !claude || typeof claude.use !== "function") return;
-    try {
-      claude.use("downloads").then(function(dl) {
-        downloads = dl;
-      }).catch(function() {
-        downloads = null;
-      });
-    } catch(err) {
-      downloads = null;
-    }
-  }
-
   document.getElementById("btnExport").addEventListener("click", function() {
     var btn = document.getElementById("btnExport");
     if (items.length === 0) { showToast("A lista est\u00e1 vazia."); return; }
@@ -1061,36 +1056,23 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     }
     doc += '<div class="ft">Lista de Compras \u00b7 ' + dateStr + '</div>';
     doc += '</body></html>';
-    function doFallbackDownload(html) {
-      try {
-        var blob = new Blob([html], { type: "text/html;charset=utf-8" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = "lista-de-compras.html";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        btn.disabled = false;
-        btn.textContent = "Exportar Lista";
-        showToast("Lista exportada com sucesso!");
-      } catch(e2) {
-        btn.disabled = false;
-        btn.textContent = "Exportar Lista";
-        showToast("Erro ao exportar.");
-      }
-    }
-    if (downloads) {
-      downloads.save({ filename: "lista-de-compras.html", data: doc }).then(function() {
-        btn.disabled = false;
-        btn.textContent = "Exportar Lista";
-        showToast("Lista exportada com sucesso!");
-      }).catch(function() {
-        doFallbackDownload(doc);
-      });
-    } else {
-      doFallbackDownload(doc);
+    try {
+      var blob = new Blob([doc], { type: "text/html;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "lista-de-compras.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      btn.disabled = false;
+      btn.textContent = "Exportar Lista";
+      showToast("Lista exportada com sucesso!");
+    } catch(e2) {
+      btn.disabled = false;
+      btn.textContent = "Exportar Lista";
+      showToast("Erro ao exportar.");
     }
   });
 
@@ -1113,6 +1095,7 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
         showToast("Lista salva!");
       }
       showView("viewHome");
+      stopListening();
       renderHome();
     }, 400);
   });
@@ -1149,62 +1132,63 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
     window.open(url, "_blank");
   });
 
+  // --- Init: load lists from Firebase and merge with local ---
   function initApp() {
-    items = loadItemsLocal();
-    renderList();
-    if (typeof claude === "undefined" || !claude || typeof claude.use !== "function") {
-      return;
-    }
-    try {
-      claude.use("downloads").then(function(dl) { downloads = dl; }).catch(function() {});
-    } catch(e) {}
-    try {
-      claude.use("user").then(function(u) { user = u; }).catch(function() {});
-    } catch(e) {}
-    try {
-      claude.use("db").then(function(d) {
-        if (!d) return;
-        db = d;
-        try {
-          db.collection("lists").onSnapshot(function(snap) {
-            var remoteLists = [];
-            for (var i = 0; i < snap.docs.length; i++) {
-              var rdoc = snap.docs[i];
-              var rdata = rdoc.data();
-              var listItems = [];
-              if (rdata.itemsJson) {
-                try { listItems = JSON.parse(rdata.itemsJson); } catch(e) {}
-              }
-              remoteLists.push({
-                id: rdoc.id,
-                name: rdata.name || "Lista",
-                date: rdata.date || new Date().toISOString(),
-                itemCount: rdata.itemCount || 0,
-                items: listItems
-              });
-            }
-            if (remoteLists.length > 0) {
-              mergeRemoteLists(remoteLists);
-              if (document.getElementById("viewHome").classList.contains("active")) {
-                renderHome();
-              }
-              if (currentListId) {
-                for (var r = 0; r < remoteLists.length; r++) {
-                  if (remoteLists[r].id === currentListId && remoteLists[r].items.length > 0) {
-                    items = remoteLists[r].items;
-                    renderList();
-                    break;
-                  }
-                }
-              }
-            }
-          });
-        } catch(e) {}
-      }).catch(function() {});
-    } catch(e) {}
+    // Listen for all lists in Firebase
+    fbDb.ref("lists").on("value", function(snap) {
+      var data = snap.val();
+      if (!data) return;
+      var remoteLists = [];
+      var keys = Object.keys(data);
+      for (var i = 0; i < keys.length; i++) {
+        var rd = data[keys[i]];
+        var listItems = [];
+        if (rd.items) {
+          var itemKeys = Object.keys(rd.items);
+          for (var j = 0; j < itemKeys.length; j++) {
+            var it = rd.items[itemKeys[j]];
+            it.id = itemKeys[j];
+            listItems.push(it);
+          }
+        }
+        remoteLists.push({
+          id: keys[i],
+          name: rd.name || "Lista",
+          date: rd.date || new Date().toISOString(),
+          itemCount: rd.itemCount || listItems.length
+        });
+        // Cache items locally
+        saveListItems(keys[i], listItems);
+      }
+      // Merge into local saved lists
+      var local = loadSavedLists();
+      var localMap = {};
+      for (var i = 0; i < local.length; i++) localMap[local[i].id] = i;
+      var changed = false;
+      for (var j = 0; j < remoteLists.length; j++) {
+        var rl = remoteLists[j];
+        if (localMap[rl.id] !== undefined) {
+          local[localMap[rl.id]].name = rl.name;
+          local[localMap[rl.id]].date = rl.date;
+          local[localMap[rl.id]].itemCount = rl.itemCount;
+          changed = true;
+        } else {
+          local.push(rl);
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveSavedLists(local);
+        if (document.getElementById("viewHome").classList.contains("active")) {
+          renderHome();
+        }
+      }
+    });
+
+    renderHome();
   }
 
-  initApp();
+  // Migrate old items
   try {
     var oldItems = localStorage.getItem("gc_items");
     if (oldItems) {
@@ -1222,7 +1206,8 @@ header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
       }
     }
   } catch(e) {}
-  renderHome();
+
+  initApp();
 })();
 
 // Register Service Worker
